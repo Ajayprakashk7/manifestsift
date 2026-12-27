@@ -21,6 +21,14 @@
     },
     "remote": {
       "url": "http://mcp.example.com/sse"
+    },
+    "git-server": {
+      "args": [
+        "--from",
+        "git+https://github.com/example/mcp-server.git",
+        "mcp-server"
+      ],
+      "command": "uvx"
     }
   }
 }

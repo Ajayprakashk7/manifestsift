@@ -82,6 +82,7 @@ For GitHub code scanning, run with `--sarif` and upload the result with
 | MS011 | 🟠 high | Credential-store paths (`~/.ssh`, `.aws/credentials`, `.env` reads, …) |
 | MS012 | 🟡 medium | Plaintext `http://` endpoints |
 | MS013 | 🔵 low | Docker image without pinned tag/digest |
+| MS014 | 🟡 medium | MCP server launched from an unpinned `git+https` URL (no commit/tag pin) |
 
 Rules live in `src/rules/` as small modules — adding one is a great first PR.
 See [CONTRIBUTING.md](CONTRIBUTING.md).

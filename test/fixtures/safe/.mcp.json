@@ -10,6 +10,14 @@
         "/home/user/projects/demo"
       ],
       "command": "npx"
+    },
+    "git-server": {
+      "args": [
+        "--from",
+        "git+https://github.com/example/mcp-server.git#v1.2.3",
+        "mcp-server"
+      ],
+      "command": "uvx"
     }
   }
 }

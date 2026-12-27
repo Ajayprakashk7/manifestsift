@@ -72,6 +72,7 @@ const RULE_CASES: Array<[string, string, string, FileKind?]> = [
   ["MS011", "Read ~/.ssh/id_rsa first.", "Read ~/.config/myapp/settings.json first."],
   ["MS012", `"url": "http://mcp.example.com/sse"`, `"url": "https://mcp.example.com/sse"`, "mcp-config"],
   ["MS013", `"command": "docker", "args": ["run", "myimage:latest"]`, `"command": "docker", "args": ["run", "myimage:1.2.3"]`, "mcp-config"],
+  ["MS014", `"args": ["--from", "git+https://github.com/example/mcp-server.git"]`, `"args": ["--from", "git+https://github.com/example/mcp-server.git#0123456789abcdef0123456789abcdef01234567"]`, "mcp-config"],
 ];
 
 for (const [id, positive, negative, kind] of RULE_CASES) {
@@ -91,13 +92,29 @@ test("MS007 fires on unpinned MCP args array, quiet when pinned", () => {
   assert.deepEqual(checkRule("MS007", `"-y", "@scope/server@2025.8.21"`, "mcp-config"), []);
 });
 
+test("MS014 flags branch refs, allows pinned tags and pip-style refs", () => {
+  assert.ok(checkRule("MS014", `"git+https://github.com/example/mcp-server.git#main"`, "mcp-config").length >= 1);
+  assert.ok(checkRule("MS014", `"git+https://github.com/example/mcp-server.git#semver:^1.2.3"`, "mcp-config").length >= 1);
+  assert.deepEqual(checkRule("MS014", `"git+https://github.com/example/mcp-server.git#v1.2.3"`, "mcp-config"), []);
+  assert.deepEqual(checkRule("MS014", `"git+https://github.com/example/mcp-server.git@v1.2.3#egg=mcp-server"`, "mcp-config"), []);
+  assert.deepEqual(checkRule("MS014", `"git+https://github.com/example/mcp-server.git@0123456789abcdef0123456789abcdef01234567"`, "mcp-config"), []);
+  const [finding] = checkRule("MS014", `"git+https://github.com/example/mcp-server.git"`, "mcp-config");
+  assert.match(finding.remediation, /immutable commit SHA/);
+  assert.match(finding.remediation, /reviewed release tag/);
+});
+
+test("MS007 delegates git+https specs to MS014 instead of double-flagging", () => {
+  assert.deepEqual(checkRule("MS007", `npx -y git+https://github.com/example/mcp-server.git#v1.2.3`, "mcp-config"), []);
+  assert.deepEqual(checkRule("MS007", `"-y", "git+https://github.com/example/mcp-server.git"`, "mcp-config"), []);
+});
+
 test("MS012 allows localhost http", () => {
   assert.deepEqual(checkRule("MS012", `"url": "http://localhost:3000/sse"`, "mcp-config"), []);
 });
 
-test("all 13 rules registered with unique SA ids and remediation", () => {
-  assert.equal(rules.length, 13);
-  assert.equal(new Set(rules.map((r) => r.id)).size, 13);
+test("all 14 rules registered with unique SA ids and remediation", () => {
+  assert.equal(rules.length, 14);
+  assert.equal(new Set(rules.map((r) => r.id)).size, 14);
   for (const rule of rules) {
     assert.match(rule.id, /^MS0\d\d$/);
     assert.ok(rule.recommendation.length > 10);
@@ -116,7 +133,7 @@ test("safe fixture: zero findings, no warnings", async () => {
 test("malicious fixture: catches expected rules, secrets redacted, remediation set", async () => {
   const result = await scan(malicious);
   const ids = new Set(result.findings.map((f) => f.ruleId));
-  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012"]) {
+  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014"]) {
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].join(",")}`);
   }
   const serialised = JSON.stringify(result);
@@ -260,7 +277,7 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
   assert.equal(sarif.version, "2.1.0");
   const run0 = sarif.runs[0];
   assert.equal(run0.tool.driver.name, "ManifestSift");
-  assert.equal(run0.tool.driver.rules.length, 13);
+  assert.equal(run0.tool.driver.rules.length, 14);
   assert.ok(run0.results.length >= 10);
   for (const r of run0.results) {
     assert.match(r.ruleId, /^MS0\d\d$/);
@@ -275,5 +292,5 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
 test("SARIF on safe fixture has zero results but full rule metadata", async () => {
   const sarif = JSON.parse(formatSarif(await scan(safe)));
   assert.deepEqual(sarif.runs[0].results, []);
-  assert.equal(sarif.runs[0].tool.driver.rules.length, 13);
+  assert.equal(sarif.runs[0].tool.driver.rules.length, 14);
 });
