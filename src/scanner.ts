@@ -102,7 +102,13 @@ export async function scan(root: string, opts: ScanOptions = {}): Promise<ScanRe
   let suppressed: ScanResult["suppressed"] = [];
   let baselineWarnings: string[] = [];
   if (opts.baseline) {
-    const applied = applyBaseline(findings, opts.baseline, {
+    // A partial scan cannot establish that an unseen finding is stale.
+    const examined = new Set(files.map(file => file.path));
+    const baseline = opts.onlyFiles === undefined ? opts.baseline : {
+      ...opts.baseline,
+      entries: opts.baseline.entries.filter(entry => examined.has(entry.file)),
+    };
+    const applied = applyBaseline(findings, baseline, {
       now: opts.now,
       expiryDays: opts.baselineExpiryDays ?? opts.config?.baselineExpiryDays,
     });
