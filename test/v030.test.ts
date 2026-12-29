@@ -343,3 +343,7 @@ test("partial scans do not flag untouched baseline entries as stale", async () =
   await writeFile(join(root,".mcp.json"), '{"mcpServers":{}}');
   assert.equal(await run(args, silent), 1);
 });
+
+test("baseline refuses partial replacement", async () => {
+  assert.equal(await run(["node","m","baseline","--changed-only"], silent), 2);
+});

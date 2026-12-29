@@ -151,6 +151,10 @@ export async function run(
     io.error(`Error: --fail-on must be critical|high|medium|low|never, got "${parsed.failOn}"`);
     return 2;
   }
+  if (parsed.command === "baseline" && parsed.changedOnly) {
+    io.error("Error: baseline creation requires a full scan. Remove --changed-only.");
+    return 2;
+  }
   if (parsed.command === "baseline" && (parsed.json || parsed.sarif || parsed.html)) {
     io.error("Error: baseline writes a baseline file; --json/--sarif/--html apply to scan");
     return 2;
