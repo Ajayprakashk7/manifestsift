@@ -159,9 +159,9 @@ export const dockerHostAccess: Rule = {
         if (!token.value.startsWith("-") || token.value === "--") break;
         const [flag, ...rest] = token.value.split("=");
         const inline = rest.length ? rest.join("=") : undefined;
-        if (flag === "--privileged") {
+        if (flag === "--privileged" || flag === "--use-api-socket") {
           if (inline === undefined || /^(?:true|t|1)$/i.test(inline))
-            out.push(makeFinding(this, file, token.line, "--privileged"));
+            out.push(makeFinding(this, file, token.line, flag));
         } else if (["--network", "--net", "--volume", "-v", "--mount"].includes(flag) || /^-v[^=-]/.test(flag)) {
           const option = flag.startsWith("-v") && flag !== "--volume" ? "-v" : flag;
           const value = flag !== option ? token.value.slice(2) : inline ?? args[++i]?.value ?? "";
