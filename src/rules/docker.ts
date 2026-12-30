@@ -124,6 +124,8 @@ const VALUE_OPTIONS = new Set([
   "--io-maxbandwidth", "--io-maxiops", "--isolation", "--link", "--link-local-ip",
   "--mac-address", "--memory-reservation", "--memory-swappiness", "--oom-score-adj",
   "--storage-opt", "--sysctl", "--umask", "--uts", "--volumes-from",
+  // Legacy option, hidden by newer Docker CLI versions but still seen in configs.
+  "--kernel-memory",
 ]);
 
 export const dockerHostAccess: Rule = {
