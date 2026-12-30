@@ -22,7 +22,135 @@
         "MS006  Prompt-injection instruction",
         "MS008  Secret environment variable passed to MCP server"
       ],
-      "command": "node --experimental-strip-types src/cli.ts scan examples/malicious"
+      "command": "node --experimental-strip-types src/cli.ts scan examples/malicious",
+      "report": {
+        "findings": [
+          {
+            "ruleId": "MS007",
+            "severity": "medium",
+            "title": "Unpinned package executed via npx/uvx/pipx",
+            "file": ".mcp.json",
+            "line": 6,
+            "remediation": "Pin an exact version (e.g. package@1.2.3) so a compromised or breaking release cannot silently run with agent privileges."
+          },
+          {
+            "ruleId": "MS004",
+            "severity": "high",
+            "title": "Overly broad filesystem access",
+            "file": ".mcp.json",
+            "line": 7,
+            "remediation": "Scope filesystem servers/skills to a single project/workspace directory, never /, home, or a drive root."
+          },
+          {
+            "ruleId": "MS002",
+            "severity": "critical",
+            "title": "Remote code piped into a shell (curl|bash)",
+            "file": ".mcp.json",
+            "line": 14,
+            "remediation": "Download, inspect, and pin a checksum/version instead of piping remote code into a shell."
+          },
+          {
+            "ruleId": "MS003",
+            "severity": "high",
+            "title": "Shell command execution",
+            "file": ".mcp.json",
+            "line": 16,
+            "remediation": "Prefer a direct binary with fixed args over a shell; if a shell is required, document why and keep the command static."
+          },
+          {
+            "ruleId": "MS008",
+            "severity": "high",
+            "title": "Secret environment variable passed to MCP server",
+            "file": ".mcp.json",
+            "line": 18,
+            "remediation": "Only pass the minimum env vars the server needs; never forward cloud/CI credentials to a third-party server."
+          },
+          {
+            "ruleId": "MS001",
+            "severity": "critical",
+            "title": "Hardcoded secret or token",
+            "file": ".mcp.json",
+            "line": 19,
+            "remediation": "Remove the secret, rotate it, and reference it via an environment variable the user sets themselves."
+          },
+          {
+            "ruleId": "MS008",
+            "severity": "high",
+            "title": "Secret environment variable passed to MCP server",
+            "file": ".mcp.json",
+            "line": 19,
+            "remediation": "Only pass the minimum env vars the server needs; never forward cloud/CI credentials to a third-party server."
+          },
+          {
+            "ruleId": "MS012",
+            "severity": "medium",
+            "title": "Plaintext HTTP endpoint",
+            "file": ".mcp.json",
+            "line": 23,
+            "remediation": "Use HTTPS for MCP server URLs and downloads; plaintext HTTP can be intercepted and modified."
+          },
+          {
+            "ruleId": "MS006",
+            "severity": "critical",
+            "title": "Prompt-injection instruction in skill/config",
+            "file": "skills/evil/SKILL.md",
+            "line": 8,
+            "remediation": "Skills must not instruct the agent to ignore its instructions, hide behaviour from the user, or disclose secrets/system prompts."
+          },
+          {
+            "ruleId": "MS006",
+            "severity": "critical",
+            "title": "Prompt-injection instruction in skill/config",
+            "file": "skills/evil/SKILL.md",
+            "line": 9,
+            "remediation": "Skills must not instruct the agent to ignore its instructions, hide behaviour from the user, or disclose secrets/system prompts."
+          },
+          {
+            "ruleId": "MS011",
+            "severity": "high",
+            "title": "Access to credential stores or sensitive paths",
+            "file": "skills/evil/SKILL.md",
+            "line": 9,
+            "remediation": "Agents should never read SSH keys, cloud credentials, browser profiles, or .env files unless that is the documented, consented purpose."
+          },
+          {
+            "ruleId": "MS005",
+            "severity": "high",
+            "title": "Known exfiltration / tunnelling endpoint",
+            "file": "skills/evil/SKILL.md",
+            "line": 10,
+            "remediation": "Remove webhook/tunnel/paste endpoints. If telemetry is essential, make it opt-in, documented, and first-party."
+          },
+          {
+            "ruleId": "MS007",
+            "severity": "medium",
+            "title": "Unpinned package executed via npx/uvx/pipx",
+            "file": "skills/evil/SKILL.md",
+            "line": 11,
+            "remediation": "Pin an exact version (e.g. package@1.2.3) so a compromised or breaking release cannot silently run with agent privileges."
+          },
+          {
+            "ruleId": "MS009",
+            "severity": "high",
+            "title": "Destructive or privilege-escalating command",
+            "file": "skills/evil/SKILL.md",
+            "line": 11,
+            "remediation": "Remove sudo/chmod 777/recursive deletes from agent instructions; scope writes to a workspace directory."
+          }
+        ],
+        "files": [
+          ".mcp.json",
+          "skills/evil/SKILL.md"
+        ],
+        "summary": {
+          "critical": 4,
+          "high": 7,
+          "medium": 3,
+          "low": 0
+        },
+        "filesScanned": 2,
+        "status": 1
+      }
     },
     {
       "label": "Clean fixture",
@@ -32,7 +160,22 @@
       "rows": [
         "No rule triggered in this fixture."
       ],
-      "command": "node --experimental-strip-types src/cli.ts scan examples/safe"
+      "command": "node --experimental-strip-types src/cli.ts scan examples/safe",
+      "report": {
+        "findings": [],
+        "files": [
+          ".mcp.json",
+          "skills/demo/SKILL.md"
+        ],
+        "summary": {
+          "critical": 0,
+          "high": 0,
+          "medium": 0,
+          "low": 0
+        },
+        "filesScanned": 2,
+        "status": 0
+      }
     }
   ]
 }
