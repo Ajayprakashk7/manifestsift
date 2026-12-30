@@ -17,6 +17,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: Install locked build dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build and test the installable package
+        run: |
+          npm run build
+          bash scripts/package-smoke.sh
       - run: node --experimental-strip-types src/cli.ts scan examples/safe
       - name: Malicious example must fail scan
         run: |
