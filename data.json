@@ -1,0 +1,38 @@
+{
+  "repo": "manifestsift",
+  "owner": "Ajayprakashk7",
+  "snapshot": "2026-12-30T07:53:50.705252+00:00",
+  "description": "Offline security scanner for MCP configs and Agent Skills",
+  "stars": 0,
+  "forks": 1,
+  "branch": "main",
+  "pushed_at": "2026-12-30T05:38:07Z",
+  "release": "v0.3.1",
+  "release_date": "2026-12-30T05:36:35Z",
+  "commit": "77b026b4af4d7e58709e78df5aaca9e5d8852ad4",
+  "cases": [
+    {
+      "label": "Risky fixture",
+      "exit": 1,
+      "verdict": "14 findings",
+      "subtitle": "4 critical · 7 high · 3 medium",
+      "rows": [
+        "MS001  Hardcoded secret or token",
+        "MS004  Overly broad filesystem access",
+        "MS006  Prompt-injection instruction",
+        "MS008  Secret environment variable passed to MCP server"
+      ],
+      "command": "node --experimental-strip-types src/cli.ts scan examples/malicious"
+    },
+    {
+      "label": "Clean fixture",
+      "exit": 0,
+      "verdict": "No findings",
+      "subtitle": "2 files scanned · 0 findings",
+      "rows": [
+        "No rule triggered in this fixture."
+      ],
+      "command": "node --experimental-strip-types src/cli.ts scan examples/safe"
+    }
+  ]
+}
