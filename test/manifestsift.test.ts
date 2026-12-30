@@ -190,6 +190,29 @@ for (const [flag, value] of ADDITIONAL_DOCKER_VALUES) {
   });
 }
 
+for (const command of [["run"], ["container", "create"]]) {
+  for (const option of [["--kernel-memory", "64m"], ["--kernel-memory=64m"]]) {
+    for (const kind of ["mcp-config", "skill"] as const) {
+      test(`MS018 continues past legacy kernel-memory in ${command.join(" ")} (${option.join(" ")}, ${kind})`, () => {
+        const invocation = (args: string[]) => checkRule(
+          "MS018",
+          kind === "mcp-config" ? JSON.stringify({ command: "docker", args }) : ["docker", ...args].join(" "),
+          kind,
+        );
+        const image = "myimage:1.2.3";
+        for (const hazard of [["--privileged"], ["--network", "host"], ["-v", "/var/run/docker.sock:/socket"]]) {
+          const args = [...command, ...option, ...hazard, image];
+          const findings = invocation(args);
+          assert.equal(findings.length, 1, JSON.stringify(args));
+          assert.equal(findings[0].severity, "critical");
+          assert.deepEqual(invocation([...command, ...option, image, ...hazard]), []);
+        }
+        assert.deepEqual(invocation([...command, ...option, image]), []);
+      });
+    }
+  }
+}
+
 test("MS018 detects literal Docker invocations in a skill", () => {
   for (const command of [
     "`docker run --privileged myimage:1.2.3`",
