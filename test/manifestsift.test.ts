@@ -213,6 +213,28 @@ for (const command of [["run"], ["container", "create"]]) {
   }
 }
 
+// Literal configurations only: Docker is never executed by these tests.
+test("MS018 reports Docker API socket delegation and respects explicit disabling and the image boundary", () => {
+  for (const command of [["run"], ["container", "create"]]) {
+    for (const kind of ["mcp-config", "skill"] as const) {
+      const invocation = (args: string[]) => checkRule(
+        "MS018",
+        kind === "mcp-config" ? JSON.stringify({ command: "docker", args }) : ["docker", ...args].join(" "),
+        kind,
+      );
+      const image = "myimage:1.2.3";
+      for (const option of ["--use-api-socket", "--use-api-socket=true", "--use-api-socket=1"]) {
+        const findings = invocation([...command, option, image]);
+        assert.equal(findings.length, 1, option);
+        assert.equal(findings[0].severity, "critical");
+        assert.deepEqual(invocation([...command, image, option]), []);
+      }
+      for (const option of ["--use-api-socket=false", "--use-api-socket=0"])
+        assert.deepEqual(invocation([...command, option, image]), []);
+    }
+  }
+});
+
 test("MS018 detects literal Docker invocations in a skill", () => {
   for (const command of [
     "`docker run --privileged myimage:1.2.3`",

@@ -199,7 +199,7 @@ Not flagged: verification explicitly left on (`=1`, `verify=True`).
 ## MS018 — Docker host access (critical)
 
 Bad: a Docker container launched with `--privileged`, `--network host`,
-or a mount whose host source is the Docker daemon socket
+`--use-api-socket`, or a mount whose host source is the Docker daemon socket
 (`/var/run/docker.sock`, `/run/docker.sock`, or the Windows Docker named pipe).
 Privileged mode removes major isolation controls, host networking shares
 the host's network stack, and the daemon socket grants access to the
@@ -208,7 +208,7 @@ Docker API. Host networking alone does not grant root privileges.
 Good: use a pinned image, an isolated network, and only a narrow workspace
 mount; avoid passing the Docker daemon socket to an agent container.
 
-Not flagged: an explicitly disabled privileged option, bridge networking,
+Not flagged: explicitly disabled privileged or API-socket options, bridge networking,
 ordinary workspace mounts, or options passed to the application after
 the image name. The rule examines literal Docker run/create options in
 MCP command/args and skill text, including space-separated values such as
