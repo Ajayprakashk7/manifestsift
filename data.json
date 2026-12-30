@@ -15,7 +15,7 @@
       "label": "Risky fixture",
       "exit": 1,
       "verdict": "14 findings",
-      "subtitle": "4 critical · 7 high · 3 medium",
+      "subtitle": "4 critical \u00b7 7 high \u00b7 3 medium",
       "rows": [
         "MS001  Hardcoded secret or token",
         "MS004  Overly broad filesystem access",
@@ -156,7 +156,7 @@
       "label": "Clean fixture",
       "exit": 0,
       "verdict": "No findings",
-      "subtitle": "2 files scanned · 0 findings",
+      "subtitle": "2 files scanned \u00b7 0 findings",
       "rows": [
         "No rule triggered in this fixture."
       ],
@@ -177,5 +177,22 @@
         "status": 0
       }
     }
-  ]
+  ],
+  "scopeRemediationProof": {
+    "description": "Source-pinned risky fixture copy; changed only .mcp.json line 7 from \"/\" to \"/home/user/projects/demo\". Re-ran scanner; no other fixture files changed.",
+    "before": {
+      "total": 14,
+      "high": 7,
+      "MS004": 1,
+      "exit": 1
+    },
+    "after": {
+      "total": 13,
+      "high": 6,
+      "MS004": 0,
+      "exit": 1
+    },
+    "sourceCommit": "77b026b4af4d7e58709e78df5aaca9e5d8852ad4",
+    "line": 7
+  }
 }

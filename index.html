@@ -50,7 +50,11 @@
 <div class="shell-bottom"><div><span class="prompt">$</span><code id="command">node --experimental-strip-types src/cli.ts scan examples/malicious</code></div><button type="button" data-copy="command">Copy command</button></div>
 </div>
 <div class="proof-caption"><p>This interactive explorer replays actual output from the repository's synthetic examples. It does not scan uploads or execute commands here.</p><a href="https://github.com/Ajayprakashk7/manifestsift/tree/77b026b4af4d7e58709e78df5aaca9e5d8852ad4/examples">Inspect fixture source ↗</a></div>
-<noscript><p>JavaScript is disabled. The recorded report above remains readable; use the linked source to inspect complete results.</p></noscript>
+<div class="remediation-proof" aria-labelledby="remediation-title">
+<div><p class="section-kicker">Remediation experiment / MS004</p><h3 id="remediation-title">Scope one path. Remove one finding.</h3><p>In a copy of the risky fixture, we changed <strong>only</strong> <code>.mcp.json:7</code> from filesystem root to the explicit demo project and re-ran the scanner.</p></div>
+<div class="change-proof"><div class="changed-line removed"><span>−</span><code>"/"</code><b>14 findings</b><small>7 high · MS004 detected</small></div><div class="changed-line added"><span>+</span><code>"/home/user/projects/demo"</code><b>13 findings</b><small>6 high · MS004 not detected</small></div></div>
+<p class="proof-limit">Both scans still return exit 1. Removing one finding does not resolve other risks. A separate clean fixture is not the result of this single change.</p>
+</div><noscript><p>JavaScript is disabled. The recorded report above remains readable; use the linked source to inspect complete results.</p></noscript>
 </section>
 <section class="wrap method" id="method"><div class="method-lead"><p class="section-kicker"><span class="section-num">02 /</span> Approach</p><h2>Review the config,<br>not the agent.</h2><p>ManifestSift looks at supported manifest files and skill instructions using deterministic static rules. It does not run the agent or its tools.</p><a class="text-link" href="https://github.com/Ajayprakashk7/manifestsift/tree/77b026b4af4d7e58709e78df5aaca9e5d8852ad4/src">Explore rule implementation ↗</a></div>
 <div class="method-steps">
