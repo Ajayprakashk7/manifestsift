@@ -212,10 +212,12 @@ Not flagged: an explicitly disabled privileged option, bridge networking,
 ordinary workspace mounts, or options passed to the application after
 the image name. The rule examines literal Docker run/create options in
 MCP command/args and skill text, including space-separated values such as
-`--runtime nvidia` before the image. It does not expand variables, interpret
-arbitrary shell scripts or inspect a running container.
+`--runtime nvidia` before the image. It also recognizes the legacy
+`--kernel-memory` option when scanning older configurations. It does not expand
+variables, interpret arbitrary shell scripts or inspect a running container.
 
 Sources: [Docker run options](https://docs.docker.com/reference/cli/docker/container/run/),
+[Docker Engine 29 release notes](https://docs.docker.com/engine/release-notes/29/) (legacy option),
 [Docker runtime privilege](https://docs.docker.com/engine/containers/run/#runtime-privilege-and-linux-capabilities),
 [host network driver](https://docs.docker.com/engine/network/drivers/host/),
 [Docker socket protection](https://docs.docker.com/engine/security/protect-access/),
