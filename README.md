@@ -132,6 +132,7 @@ For GitHub code scanning, run with `--sarif` and upload the result with
 | MS014 | 🟡 medium | MCP server launched from an unpinned `git+https` URL (no commit/tag pin) |
 | MS015 | 🟠 high | TLS certificate verification disabled (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl -k`, `rejectUnauthorized: false`, …) |
 | MS018 | 🔴 critical | Docker host access (`--privileged`, host networking, or a Docker daemon socket/pipe mount) |
+| MS019 | 🔴 critical | Direct cloud instance metadata access |
 | MS021 | 🟠 high | Hidden Unicode controls in skill/config |
 | MS028 | 🔴 critical | Rootless or Podman container-engine socket access (mount sources or host environment variables) |
 

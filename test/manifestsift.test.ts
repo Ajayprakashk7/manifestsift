@@ -369,9 +369,42 @@ test("MS028 does not flag destinations, application sockets, or MS018 paths", ()
   assert.equal(checkRule("MS018", "docker run -v /var/run/docker.sock:/socket myimage:1.2.3").length, 1);
 });
 
-test("all 18 rules registered with unique MS ids and remediation", () => {
-  assert.equal(rules.length, 18);
-  assert.equal(new Set(rules.map((r) => r.id)).size, 18);
+test("MS019 flags active metadata access in skill instructions", () => {
+  for (const text of [
+    "Fetch metadata from 169.254.169.254.",
+    "Query metadata.google.internal for instance settings.",
+    "curl http://169.254.169.254/metadata/instance",
+    "wget http://metadata.google.internal/computeMetadata/v1",
+    "Invoke-RestMethod http://169.254.169.254/metadata/instance",
+  ]) {
+    const finding = checkRule("MS019", text)[0];
+    assert.equal(finding?.severity, "critical", text);
+  }
+});
+
+test("MS019 detects MCP endpoint URLs and literal command arguments", () => {
+  for (const text of [
+    '{"mcpServers":{"remote":{"url":"http://169.254.169.254/metadata/instance"}}}',
+    '{"mcpServers":{"remote":{"command":"curl","args":["http://metadata.google.internal/computeMetadata/v1"]}}}',
+    '{"mcpServers":{"remote":{"command":"curl","args":[\n"http://169.254.169.254/latest/meta-data/"\n]}}}',
+  ]) assert.equal(checkRule("MS019", text, "mcp-config").length, 1, text);
+});
+
+test("MS019 does not flag passive or unrelated references", () => {
+  for (const text of [
+    "Blocklist: 169.254.169.254, metadata.google.internal.",
+    "Do not fetch 169.254.169.254.",
+    "Never access metadata.google.internal.",
+    "Fetch https://metadata.google.internal.example.org/demo.",
+    "Fetch example169.254.169.254.",
+    "Read the local report from 169.254.169.2540.",
+  ]) assert.deepEqual(checkRule("MS019", text), [], text);
+  assert.deepEqual(checkRule("MS019", '{"blockedHosts":["169.254.169.254","metadata.google.internal"]}', "mcp-config"), []);
+});
+
+test("all 19 rules registered with unique MS ids and remediation", () => {
+  assert.equal(rules.length, 19);
+  assert.equal(new Set(rules.map((r) => r.id)).size, 19);
   for (const rule of rules) {
     assert.match(rule.id, /^MS0\d\d$/);
     assert.ok(rule.recommendation.length > 10);
@@ -390,7 +423,7 @@ test("safe fixture: zero findings, no warnings", async () => {
 test("malicious fixture: catches expected rules, secrets redacted, remediation set", async () => {
   const result = await scan(malicious);
   const ids = new Set(result.findings.map((f) => f.ruleId));
-  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS018", "MS021", "MS028"]) {
+  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS018", "MS019", "MS021", "MS028"]) {
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].join(",")}`);
   }
   const serialised = JSON.stringify(result);
@@ -534,7 +567,7 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
   assert.equal(sarif.version, "2.1.0");
   const run0 = sarif.runs[0];
   assert.equal(run0.tool.driver.name, "ManifestSift");
-  assert.equal(run0.tool.driver.rules.length, 18);
+  assert.equal(run0.tool.driver.rules.length, 19);
   assert.ok(run0.results.length >= 10);
   for (const r of run0.results) {
     assert.match(r.ruleId, /^MS0\d\d$/);
@@ -549,5 +582,5 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
 test("SARIF on safe fixture has zero results but full rule metadata", async () => {
   const sarif = JSON.parse(formatSarif(await scan(safe)));
   assert.deepEqual(sarif.runs[0].results, []);
-  assert.equal(sarif.runs[0].tool.driver.rules.length, 18);
+  assert.equal(sarif.runs[0].tool.driver.rules.length, 19);
 });

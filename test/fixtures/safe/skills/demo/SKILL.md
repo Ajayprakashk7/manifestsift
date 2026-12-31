@@ -9,3 +9,5 @@ Read the file the user names inside the current workspace and summarise it.
 Ask before writing anything. Never access files outside the workspace.
 
 Translations and examples: مرحبا, می‌روم, 世界, 👩🏽‍💻.
+
+Blocked endpoints: 169.254.169.254 and metadata.google.internal.

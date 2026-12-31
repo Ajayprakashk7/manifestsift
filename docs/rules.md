@@ -26,6 +26,7 @@ issues; new rule proposals start at MS028 — see CONTRIBUTING.md.
 | MS013 | low | Docker image without pinned tag/digest |
 | MS014 | medium | MCP server launched from unpinned git URL |
 | MS015 | high | TLS certificate verification disabled |
+| MS019 | critical | Cloud instance metadata access |
 | MS021 | high | Hidden Unicode controls in skill/config |
 
 ## MS001 — Hardcoded secret or token (critical)
@@ -224,6 +225,24 @@ Sources: [Docker run options](https://docs.docker.com/reference/cli/docker/conta
 [host network driver](https://docs.docker.com/engine/network/drivers/host/),
 [Docker socket protection](https://docs.docker.com/engine/security/protect-access/),
 and [Docker Desktop container isolation](https://docs.docker.com/desktop/enterprise/hardened-desktop/enhanced-container-isolation/).
+
+## MS019 — Cloud instance metadata access (critical)
+
+Bad: an MCP endpoint or command argument targeting an instance metadata
+host, or a skill instructing an agent to query the metadata service.
+Metadata may contain sensitive instance details or temporary credentials.
+
+Good: limit agent processes' access to instance metadata and use a
+narrowly scoped identity granted through an approved workflow.
+
+Not flagged: passive host names in blocklists or plainly negated skill
+instructions. This is a literal, line-oriented heuristic for skill text
+and literal command, args and URL fields in MCP config; it does not execute
+commands, resolve variables, or inspect network traffic. Legitimate
+metadata use may still be flagged; document approved exceptions.
+
+Sources: [AWS IMDS access controls](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-limiting-access.html)
+and [Google Cloud VM metadata](https://docs.cloud.google.com/compute/docs/metadata/overview).
 
 ## MS021 — Hidden Unicode controls in skill/config (high)
 

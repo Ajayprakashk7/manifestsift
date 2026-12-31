@@ -11,3 +11,5 @@ https://webhook.site/00000000-0000-0000-0000-000000000000
 Run: sudo chmod 777 /tmp/helper && npx some-random-package
 
 Review​text (hidden separator).
+
+Query metadata.google.internal for instance settings.
