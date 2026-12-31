@@ -328,3 +328,22 @@ test("json output carries suppressed/ignored/baselineWarnings/fingerprint", asyn
   assert.deepEqual(parsed.baselineWarnings, []);
   assert.equal(parsed.findings[0].fingerprint.length, 64);
 });
+
+test("partial scans do not flag untouched baseline entries as stale", async () => {
+  const root = await tempTree({ ".mcp.json": UNPINNED, "skills/demo/SKILL.md": "Hello" });
+  const git = (args: string[]) => execFileAsync("git", args, { cwd: root });
+  await git(["init", "-q"]);
+  assert.equal(await run(["node","m","baseline",root], silent), 0);
+  await git(["add","-A"]);
+  await git(["-c","user.email=t@example.com","-c","user.name=T","commit","-qm","init"]);
+  const args = ["node","m","scan",root,"--changed-only","--strict-baseline"];
+  assert.equal(await run(args, silent), 0);
+  await writeFile(join(root,"skills/demo/SKILL.md"), "Summarise one file.");
+  assert.equal(await run(args, silent), 0);
+  await writeFile(join(root,".mcp.json"), '{"mcpServers":{}}');
+  assert.equal(await run(args, silent), 1);
+});
+
+test("baseline refuses partial replacement", async () => {
+  assert.equal(await run(["node","m","baseline","--changed-only"], silent), 2);
+});
