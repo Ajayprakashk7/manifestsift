@@ -26,6 +26,7 @@ issues; new rule proposals start at MS028 — see CONTRIBUTING.md.
 | MS013 | low | Docker image without pinned tag/digest |
 | MS014 | medium | MCP server launched from unpinned git URL |
 | MS015 | high | TLS certificate verification disabled |
+| MS021 | high | Hidden Unicode controls in skill/config |
 
 ## MS001 — Hardcoded secret or token (critical)
 
@@ -223,3 +224,25 @@ Sources: [Docker run options](https://docs.docker.com/reference/cli/docker/conta
 [host network driver](https://docs.docker.com/engine/network/drivers/host/),
 [Docker socket protection](https://docs.docker.com/engine/security/protect-access/),
 and [Docker Desktop container isolation](https://docs.docker.com/desktop/enterprise/hardened-desktop/enhanced-container-isolation/).
+
+## MS021 — Hidden Unicode controls in skill/config (high)
+
+Flags bidirectional embedding/override/isolate controls (U+202A–U+202E,
+U+2066–U+2069), unexpected zero-width spaces and joining characters,
+word joiners, interior U+FEFF characters, and Unicode tags. These invisible
+characters can make material look different in a human review than it does
+to the agent. Reports show printable code points rather than the raw controls.
+
+Bad: an actual U+202E or U+200B character embedded in an instruction,
+or a JSON string containing an escaped Unicode control such as `"review\u202Etext"`.
+
+Good: visible plain text such as `review text`, normal multilingual text,
+and ordinary emoji sequences. A leading file BOM, joiners between non-Latin
+letters, zero-width word boundaries between non-Latin letters, pictographic
+ZWJ sequences, and the three standard subdivision flag emoji are exempted.
+Other legitimate formatting controls may still be reported for review; the rule
+does not strip characters or classify the meaning of the underlying instruction.
+
+Sources: [Unicode Source Code Handling (UTS #55)](https://www.unicode.org/reports/tr55/),
+[Unicode Security Mechanisms (UTS #39)](https://www.unicode.org/reports/tr39/),
+and [Unicode Emoji (UTS #51)](https://www.unicode.org/reports/tr51/).
