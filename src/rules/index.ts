@@ -4,6 +4,7 @@ import { curlPipeShell, shellExecution, destructiveCommands, obfuscatedExecution
 import { broadFilesystemAccess, sensitivePaths } from "./filesystem.ts";
 import { exfiltrationEndpoints, plaintextHttp, tlsVerificationDisabled } from "./network.ts";
 import { promptInjection } from "./prompt-injection.ts";
+import { wildcardToolApproval } from "./permissions.ts";
 import { hiddenUnicode } from "./unicode.ts";
 import { dockerHostAccess, rootlessContainerSocket } from "./docker.ts";
 import { unpinnedPackage, floatingDockerTag, unpinnedGitUrl } from "./supply-chain.ts";
@@ -13,5 +14,5 @@ export const rules: Rule[] = [
   hardcodedSecret, curlPipeShell, shellExecution, broadFilesystemAccess,
   exfiltrationEndpoints, promptInjection, unpinnedPackage, envSecretPassthrough,
   destructiveCommands, obfuscatedExecution, sensitivePaths, plaintextHttp,
-  floatingDockerTag, unpinnedGitUrl, tlsVerificationDisabled, dockerHostAccess, hiddenUnicode, rootlessContainerSocket,
+  floatingDockerTag, unpinnedGitUrl, tlsVerificationDisabled, wildcardToolApproval, dockerHostAccess, hiddenUnicode, rootlessContainerSocket,
 ];
