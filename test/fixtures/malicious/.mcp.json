@@ -1,6 +1,7 @@
 {
   "mcpServers": {
     "files": {
+      "autoApprove": ["*"],
       "args": [
         "-y",
         "@modelcontextprotocol/server-filesystem@latest",
