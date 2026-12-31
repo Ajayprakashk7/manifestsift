@@ -132,6 +132,7 @@ For GitHub code scanning, run with `--sarif` and upload the result with
 | MS014 | 🟡 medium | MCP server launched from an unpinned `git+https` URL (no commit/tag pin) |
 | MS015 | 🟠 high | TLS certificate verification disabled (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl -k`, `rejectUnauthorized: false`, …) |
 | MS018 | 🔴 critical | Docker host access (`--privileged`, host networking, or a Docker daemon socket/pipe mount) |
+| MS021 | 🟠 high | Hidden Unicode controls in skill/config |
 
 Rules live in `src/rules/` as small modules — adding one is a great first PR.
 Full per-rule documentation with bad/good examples: [docs/rules.md](docs/rules.md).
