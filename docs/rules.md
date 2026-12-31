@@ -197,6 +197,24 @@ intercept tokens and tool calls.
 
 Not flagged: verification explicitly left on (`=1`, `verify=True`).
 
+## MS017 — Wildcard or blanket automatic tool approval (high)
+
+Bad: an MCP config whose `autoApprove`, `alwaysAllow`, `auto_approve`, or
+`always_allow` field contains the literal wildcard `"*"` in a string array
+or the literal boolean `true`. Such blanket settings can eliminate the
+human approval checkpoint for tools, including tools that read or write files.
+
+Good: a reviewed, narrow allowlist such as `"autoApprove": ["read_file"]`,
+or an empty allowlist that requires approval. Named tools and literal `false`
+are not flagged.
+
+The rule is a static heuristic for these JSON field names; it does not
+determine the runtime semantics of every MCP client or expand partial
+wildcards. Evidence reports only the field name and blanket setting.
+
+Sources: [Cline MCP security basics](https://docs.cline.bot/mcp/mcp-overview#security-basics)
+and [Cline auto-approval guidance](https://docs.cline.bot/features/auto-approve).
+
 ## MS018 — Docker host access (critical)
 
 Bad: a Docker container launched with `--privileged`, `--network host`,
