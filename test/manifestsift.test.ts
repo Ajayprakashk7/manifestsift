@@ -342,9 +342,46 @@ test("MS028 does not flag destinations, application sockets, or MS018 paths", ()
   assert.equal(checkRule("MS018", "docker run -v /var/run/docker.sock:/socket myimage:1.2.3").length, 1);
 });
 
-test("all 17 rules registered with unique MS ids and remediation", () => {
-  assert.equal(rules.length, 17);
-  assert.equal(new Set(rules.map((r) => r.id)).size, 17);
+test("MS017 flags wildcard approval lists and blanket true settings", () => {
+  for (const content of [
+    '{"autoApprove":["*"]}',
+    '{"alwaysAllow":["read_file", "*"]}',
+    '{"auto_approve":true}',
+    '{"autoApprove":true}',
+    '{"always_allow":["*"]}',
+    '{\n  "mcpServers": { "demo": {\n    "autoApprove": [\n      "*", "read_file"\n    ] } } }',
+    String.raw`{"auto\u0041pprove":["\u002a"]}`,
+  ]) {
+    const findings = checkRule("MS017", content, "mcp-config");
+    assert.equal(findings.length, 1, content);
+    assert.equal(findings[0].severity, "high");
+  }
+});
+
+test("MS017 ignores named allowlists, disabled settings and quoted examples", () => {
+  for (const content of [
+    '{"autoApprove":["read_file"]}',
+    '{"alwaysAllow":[]}',
+    '{"auto_approve":false}',
+    '{"auto_approve":"true"}',
+    '{"autoApprove":["read_*"]}',
+    '{"unrelated":["*"]}',
+    JSON.stringify({ description: '"autoApprove": ["*"]' }),
+    '{"autoApprove":["read_file"], "description":"*"}',
+  ]) assert.deepEqual(checkRule("MS017", content, "mcp-config"), [], content);
+  assert.deepEqual(checkRule("MS017", '{"autoApprove":["*"]}', "skill"), []);
+});
+
+test("MS017 reports the approval key line without copying other config values", () => {
+  const content = '{\n "password": "example-sensitive-value",\n "autoApprove": [\n "*", "another_tool"\n ]\n}';
+  const [finding] = checkRule("MS017", content, "mcp-config");
+  assert.equal(finding.line, 3);
+  assert.equal(finding.evidence, '"autoApprove": ["*"]');
+});
+
+test("all 18 rules registered with unique MS ids and remediation", () => {
+  assert.equal(rules.length, 18);
+  assert.equal(new Set(rules.map((r) => r.id)).size, 18);
   for (const rule of rules) {
     assert.match(rule.id, /^MS0\d\d$/);
     assert.ok(rule.recommendation.length > 10);
@@ -363,7 +400,7 @@ test("safe fixture: zero findings, no warnings", async () => {
 test("malicious fixture: catches expected rules, secrets redacted, remediation set", async () => {
   const result = await scan(malicious);
   const ids = new Set(result.findings.map((f) => f.ruleId));
-  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS018", "MS028"]) {
+  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS017", "MS018", "MS028"]) {
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].join(",")}`);
   }
   const serialised = JSON.stringify(result);
@@ -507,7 +544,7 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
   assert.equal(sarif.version, "2.1.0");
   const run0 = sarif.runs[0];
   assert.equal(run0.tool.driver.name, "ManifestSift");
-  assert.equal(run0.tool.driver.rules.length, 17);
+  assert.equal(run0.tool.driver.rules.length, 18);
   assert.ok(run0.results.length >= 10);
   for (const r of run0.results) {
     assert.match(r.ruleId, /^MS0\d\d$/);
@@ -522,5 +559,5 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
 test("SARIF on safe fixture has zero results but full rule metadata", async () => {
   const sarif = JSON.parse(formatSarif(await scan(safe)));
   assert.deepEqual(sarif.runs[0].results, []);
-  assert.equal(sarif.runs[0].tool.driver.rules.length, 17);
+  assert.equal(sarif.runs[0].tool.driver.rules.length, 18);
 });
