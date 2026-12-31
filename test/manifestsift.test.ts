@@ -264,6 +264,33 @@ test("MS018 does not confuse Docker option arguments with application arguments 
   assert.deepEqual(checkRule("MS018", 'docker run --name="--privileged" myimage:1.2.3'), []);
 });
 
+test("MS021 reports hidden controls with printable code-point evidence", () => {
+  const hidden = ["\u202A", "\u202E", "\u2066", "\u2069", "\u200B", "\u2060", "\uFEFF", "\u{E0061}", "\u{E007F}", "\u200C", "\u200D"];
+  for (const c of hidden) {
+    const matches = checkRule("MS021", `ordinary line\nreview${c}text`);
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].line, 2);
+    assert.equal(matches[0].severity, "high");
+    assert.match(matches[0].evidence, /U\+[0-9A-F]{4,6}/);
+    assert.ok(!matches[0].evidence.includes(c), "must not re-emit hidden controls");
+  }
+});
+
+test("MS021 detects JSON-escaped controls but not escaped backslashes", () => {
+  assert.equal(checkRule("MS021", String.raw`{"description":"review\u202Etext"}`, "mcp-config").length, 1);
+  assert.equal(checkRule("MS021", String.raw`{"description":"review\uDB40\uDC61text"}`, "mcp-config").length, 1);
+  assert.deepEqual(checkRule("MS021", String.raw`{"description":"review\\u202Etext"}`, "mcp-config"), []);
+  assert.deepEqual(checkRule("MS021", String.raw`document the literal \u202E code point`), []);
+  assert.deepEqual(checkRule("MS021", String.raw`{"description":"\uD83D\uDC69` + "\u200D💻" + '"}', "mcp-config"), []);
+});
+
+test("MS021 leaves ordinary multilingual text, joining characters and emoji quiet", () => {
+  const england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}";
+  for (const value of ["Bonjour 世界 مرحبا", "می\u200Cروم", "👩🏽\u200D💻", "👨\u200D👩\u200D👧", "ภาษา\u200Bไทย", england, "\uFEFFBOM at start"]) {
+    assert.deepEqual(checkRule("MS021", value), []);
+  }
+});
+
 test("MS012 allows localhost http", () => {
   assert.deepEqual(checkRule("MS012", `"url": "http://localhost:3000/sse"`, "mcp-config"), []);
 });
@@ -379,9 +406,9 @@ test("MS017 reports the approval key line without copying other config values", 
   assert.equal(finding.evidence, '"autoApprove": ["*"]');
 });
 
-test("all 18 rules registered with unique MS ids and remediation", () => {
-  assert.equal(rules.length, 18);
-  assert.equal(new Set(rules.map((r) => r.id)).size, 18);
+test("all 19 rules registered with unique MS ids and remediation", () => {
+  assert.equal(rules.length, 19);
+  assert.equal(new Set(rules.map((r) => r.id)).size, 19);
   for (const rule of rules) {
     assert.match(rule.id, /^MS0\d\d$/);
     assert.ok(rule.recommendation.length > 10);
@@ -400,7 +427,7 @@ test("safe fixture: zero findings, no warnings", async () => {
 test("malicious fixture: catches expected rules, secrets redacted, remediation set", async () => {
   const result = await scan(malicious);
   const ids = new Set(result.findings.map((f) => f.ruleId));
-  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS017", "MS018", "MS028"]) {
+  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS017", "MS018", "MS021", "MS028"]) {
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].join(",")}`);
   }
   const serialised = JSON.stringify(result);
@@ -544,7 +571,7 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
   assert.equal(sarif.version, "2.1.0");
   const run0 = sarif.runs[0];
   assert.equal(run0.tool.driver.name, "ManifestSift");
-  assert.equal(run0.tool.driver.rules.length, 18);
+  assert.equal(run0.tool.driver.rules.length, 19);
   assert.ok(run0.results.length >= 10);
   for (const r of run0.results) {
     assert.match(r.ruleId, /^MS0\d\d$/);
@@ -559,5 +586,5 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
 test("SARIF on safe fixture has zero results but full rule metadata", async () => {
   const sarif = JSON.parse(formatSarif(await scan(safe)));
   assert.deepEqual(sarif.runs[0].results, []);
-  assert.equal(sarif.runs[0].tool.driver.rules.length, 18);
+  assert.equal(sarif.runs[0].tool.driver.rules.length, 19);
 });
