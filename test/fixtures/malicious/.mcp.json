@@ -23,6 +23,10 @@
       "command": "docker",
       "args": ["run", "--runtime", "nvidia", "--privileged", "--network", "host", "--volume", "/var/run/docker.sock:/socket", "myimage:1.2.3"]
     },
+    "rootless": {
+      "command": "podman",
+      "args": ["run", "-v", "/run/user/1000/podman/podman.sock:/socket:ro", "myimage:1.2.3"]
+    },
     "remote": {
       "url": "http://mcp.example.com/sse"
     },

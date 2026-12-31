@@ -13,7 +13,7 @@
     },
     "container": {
       "command": "docker",
-      "args": ["run", "--runtime", "runc", "--rm", "-v", "/home/user/projects/demo:/work", "myimage:1.2.3"]
+      "args": ["run", "--runtime", "runc", "--rm", "-v", "/home/user/projects/demo:/work", "-v", "/run/user/1000/myapp.sock:/run/user/1000/docker.sock", "myimage:1.2.3"]
     },
     "git-server": {
       "args": [

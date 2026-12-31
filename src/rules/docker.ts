@@ -1,4 +1,4 @@
-import { lines, makeFinding, type Rule } from "../types.ts";
+import { lines, makeFinding, type Finding, type Rule } from "../types.ts";
 
 type Token = { value: string; line: number; quoted?: boolean };
 type Command = { command?: string; args?: Token[] };
@@ -57,7 +57,7 @@ function configCommands(content: string): Command[] {
 
 // Match explicit literal Docker command lines, including inline code and
 // backslash continuations. We do not evaluate shell syntax or variables.
-function skillCommands(content: string, firstLine = 1): Command[] {
+function skillCommands(content: string, firstLine = 1, isEngine = isDocker): Command[] {
   const commands: Command[] = [];
   let tokens: Token[] = [];
   for (const [line, raw] of lines(content)) {
@@ -69,7 +69,7 @@ function skillCommands(content: string, firstLine = 1): Command[] {
     }
     if (continued) continue;
     for (let i = 0; i < tokens.length; i++) {
-      if (!isDocker(tokens[i].value)) continue;
+      if (!isEngine(tokens[i].value)) continue;
       const previous = tokens[i - 1]?.value;
       if (previous && !/^(?:run|execute|use|sudo|\$|[;&|`]+)$/i.test(previous)) continue;
       let end = i + 1;
@@ -90,14 +90,14 @@ function socketPath(value: string): boolean {
 
 // The source, not the in-container destination, determines whether the host
 // Docker socket is exposed. Docker supports both short and long mount syntax.
-function socketVolume(value: string): boolean {
-  return socketPath(value.split(":")[0]);
+function socketVolume(value: string, isSocket = socketPath): boolean {
+  return isSocket(value.split(":")[0]);
 }
 
-function socketMount(value: string): boolean {
+function socketMount(value: string, isSocket = socketPath): boolean {
   return value.split(",").some((field) => {
     const match = field.match(/^(?:source|src)=(.+)$/);
-    return match !== null && socketPath(match[1]);
+    return match !== null && isSocket(match[1]);
   });
 }
 
@@ -179,6 +179,93 @@ export const dockerHostAccess: Rule = {
             // arbitrary destination paths from the manifest.
             out.push(makeFinding(this, file, token.line, `${option} Docker daemon socket`));
           }
+        } else if (inline === undefined && dockerRunOptionTakesValue(flag)) i++;
+      }
+    }
+    return out;
+  },
+};
+
+function isContainerEngine(command: string): boolean {
+  return isDocker(command) || /^(?:.*[\/\\])?podman(?:\.exe)?$/i.test(command);
+}
+
+function rootlessSocket(path: string): boolean {
+  return /^(?:\/var)?\/run\/podman\/podman\.sock$/.test(path) ||
+    /^(?:\/run\/user\/\d+|\$XDG_RUNTIME_DIR|\$\{XDG_RUNTIME_DIR\})\/(?:podman\/podman|docker)\.sock$/.test(path);
+}
+
+function socketEnvironment(value: string): boolean {
+  const match = value.match(/^(?:DOCKER_HOST|CONTAINER_HOST)=(.+)$/);
+  return match !== null && rootlessSocket(match[1].replace(/^unix:\/\//, ""));
+}
+
+export const rootlessContainerSocket: Rule = {
+  id: "MS028", severity: "critical", title: "Rootless or Podman container-engine socket access",
+  recommendation: "Do not expose the container-engine API to an agent. Remove the socket mount or host variable and use a narrowly scoped service instead.",
+  kinds: ["mcp-config", "skill"],
+  check(file) {
+    const out: Finding[] = [];
+    const report = (line: number, evidence: string) => {
+      out.push(makeFinding(this, file, line, evidence));
+    };
+    const checkSkillEnvironment = (content: string, firstLine = 1) => {
+      for (const [line, raw] of lines(content)) {
+        // Literal assignments; keep unrelated variables and trailing path
+        // fragments out of the match. Do not expand shell variables.
+        for (const match of raw.matchAll(/(?:^|[;&|`])\s*(?:[-*]\s+)?(?:\$\s+)?(?:(?:export|env)\s+)?(DOCKER_HOST|CONTAINER_HOST)=(?:"([^"]*)"|'([^']*)'|([^\s;`]+))/g)) {
+          if (socketEnvironment(`${match[1]}=${match[2] ?? match[3] ?? match[4]}`))
+            report(line + firstLine - 1, `${match[1]} container-engine socket`);
+        }
+      }
+    };
+    const commands = file.kind === "mcp-config" ? configCommands(file.content) : skillCommands(file.content, 1, isContainerEngine);
+    if (file.kind === "mcp-config") {
+      // Match literal JSON environment entries across line breaks, even when
+      // a config is malformed elsewhere. Do not echo arbitrary environment values.
+      for (const match of file.content.matchAll(/"(DOCKER_HOST|CONTAINER_HOST)"\s*:\s*("(?:\\.|[^"\\])*")/g)) {
+        try {
+          if (socketEnvironment(`${match[1]}=${JSON.parse(match[2])}`)) {
+            const line = file.content.slice(0, match.index).split("\n").length;
+            report(line, `${match[1]} container-engine socket`);
+          }
+        } catch { /* Invalid JSON string; do not guess its value. */ }
+      }
+      for (const { command, args } of [...commands]) {
+        if (!command || !args || !/^(?:.*[\/\\])?(?:bash|sh|zsh|pwsh|powershell|cmd)(?:\.exe)?$/i.test(command)) continue;
+        const index = args.findIndex((arg) => /^(?:-c|-lc|-command|\/c)$/i.test(arg.value));
+        const script = index >= 0 ? args[index + 1] : undefined;
+        if (script) {
+          commands.push(...skillCommands(script.value, script.line, isContainerEngine));
+          checkSkillEnvironment(script.value, script.line);
+        }
+      }
+    } else checkSkillEnvironment(file.content);
+    for (const { command, args } of commands) {
+      if (!command || !isContainerEngine(command) || !args) continue;
+      let start = 0;
+      while (args[start]?.value.startsWith("-") && args[start].value !== "--") {
+        const global = args[start++].value;
+        if (!global.includes("=") && GLOBAL_VALUE_OPTIONS.has(global)) start++;
+      }
+      if (args[start]?.value === "container") start++;
+      if (!["run", "create"].includes(args[start]?.value)) continue;
+      // Only inspect engine options before the image boundary, like MS018.
+      for (let i = start + 1; i < args.length; i++) {
+        const token = args[i];
+        if (!token.value.startsWith("-") || token.value === "--") break;
+        const [flag, ...rest] = token.value.split("=");
+        const inline = rest.length ? rest.join("=") : undefined;
+        if (["--volume", "-v", "--mount"].includes(flag) || /^-v[^=-]/.test(flag)) {
+          const option = flag.startsWith("-v") && flag !== "--volume" ? "-v" : flag;
+          const value = flag !== option ? token.value.slice(2) : inline ?? args[++i]?.value ?? "";
+          if ((option === "--mount" && socketMount(value, rootlessSocket)) ||
+              (option !== "--mount" && socketVolume(value, rootlessSocket)))
+            report(token.line, `${option} container-engine socket`);
+        } else if (["--env", "-e"].includes(flag)) {
+          const value = inline ?? args[++i]?.value ?? "";
+          if (socketEnvironment(value))
+            report(token.line, `${flag} container-engine socket`);
         } else if (inline === undefined && dockerRunOptionTakesValue(flag)) i++;
       }
     }

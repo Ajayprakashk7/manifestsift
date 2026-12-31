@@ -295,9 +295,83 @@ test("MS012 allows localhost http", () => {
   assert.deepEqual(checkRule("MS012", `"url": "http://localhost:3000/sse"`, "mcp-config"), []);
 });
 
-test("all 17 rules registered with unique MS ids and remediation", () => {
-  assert.equal(rules.length, 17);
-  assert.equal(new Set(rules.map((r) => r.id)).size, 17);
+test("MS028 detects each rootless and Podman socket family as a mount source", () => {
+  const paths = [
+    "/run/podman/podman.sock", "/var/run/podman/podman.sock",
+    "/run/user/1000/podman/podman.sock", "$XDG_RUNTIME_DIR/podman/podman.sock",
+    "${XDG_RUNTIME_DIR}/podman/podman.sock", "/run/user/1000/docker.sock",
+    "$XDG_RUNTIME_DIR/docker.sock", "${XDG_RUNTIME_DIR}/docker.sock",
+  ];
+  for (const path of paths) {
+    for (const command of ["docker", "podman"]) {
+      for (const args of [
+        ["run", "-v", path + ":/socket:ro"],
+        ["run", "--volume=" + path + ":/socket"],
+        ["container", "create", "-v" + path + ":/socket"],
+        ["run", "--mount", "type=bind,source=" + path + ",target=/socket"],
+        ["run", "--runtime", "runc", "--mount=type=bind,src=" + path + ",dst=/socket"],
+      ]) {
+        const config = JSON.stringify({ command, args: [...args, "myimage:1.2.3"] });
+        const skill = [command, ...args, "myimage:1.2.3"].join(" ");
+        assert.equal(checkRule("MS028", config, "mcp-config").length, 1, config);
+        assert.equal(checkRule("MS028", skill).length, 1, skill);
+        assert.deepEqual(checkRule("MS018", config, "mcp-config"), []);
+      }
+    }
+  }
+});
+
+test("MS028 detects named host environment variables and unix URLs", () => {
+  const paths = [
+    "/run/podman/podman.sock", "/var/run/podman/podman.sock",
+    "/run/user/1234/podman/podman.sock", "$XDG_RUNTIME_DIR/podman/podman.sock",
+    "${XDG_RUNTIME_DIR}/podman/podman.sock", "/run/user/1234/docker.sock",
+    "$XDG_RUNTIME_DIR/docker.sock", "${XDG_RUNTIME_DIR}/docker.sock",
+  ];
+  for (const name of ["DOCKER_HOST", "CONTAINER_HOST"]) {
+    for (const path of paths) {
+      for (const value of [path, "unix://" + path]) {
+        const content = JSON.stringify({ command: "node", args: ["server.js"], env: { [name]: value } }, null, 2);
+        assert.equal(checkRule("MS028", content, "mcp-config").length, 1, content);
+        assert.equal(checkRule("MS028", `export ${name}="${value}"`).length, 1);
+        assert.equal(checkRule("MS028", `podman run -e ${name}=${value} myimage:1.2.3`).length, 1);
+        assert.equal(checkRule("MS028", JSON.stringify({ command: "docker", args: ["run", "--env", `${name}=${value}`, "myimage:1.2.3"] }), "mcp-config").length, 1);
+      }
+    }
+  }
+  assert.equal(checkRule("MS028", JSON.stringify({ command: "bash", args: ["-c", "DOCKER_HOST=unix:///run/user/1000/docker.sock node server.js"] }), "mcp-config").length, 1);
+  assert.equal(checkRule("MS028", JSON.stringify({ command: "sh", args: ["-c", "podman run -v /run/podman/podman.sock:/socket myimage:1.2.3"] }), "mcp-config").length, 1);
+  assert.equal(checkRule("MS028", "podman run \\\n  -v /run/user/1000/docker.sock:/socket myimage:1.2.3").length, 1);
+});
+
+test("MS028 does not flag destinations, application sockets, or MS018 paths", () => {
+  for (const args of [
+    ["run", "-v", "/run/user/1000/myapp.sock:/socket", "myimage:1.2.3"],
+    ["run", "-v", "/tmp/myapp.sock:/run/podman/podman.sock", "myimage:1.2.3"],
+    ["run", "--mount", "type=bind,source=/tmp/myapp.sock,target=/run/podman/podman.sock", "myimage:1.2.3"],
+    ["run", "-v", "/run/user/1000/docker.sock.bak:/socket", "myimage:1.2.3"],
+    ["run", "myimage:1.2.3", "-v", "/run/podman/podman.sock:/socket"],
+    ["run", "-v", "/run/docker.sock:/socket", "myimage:1.2.3"],
+    ["run", "-v", "/var/run/docker.sock:/socket", "myimage:1.2.3"],
+    ["run", "--mount", "type=bind,source=//./pipe/docker_engine,target=/socket", "myimage:1.2.3"],
+  ]) {
+    assert.deepEqual(checkRule("MS028", JSON.stringify({ command: "docker", args }), "mcp-config"), []);
+    assert.deepEqual(checkRule("MS028", ["docker", ...args].join(" ")), []);
+  }
+  for (const env of [
+    { DOCKER_HOST: "unix:///run/user/1000/myapp.sock" },
+    { CONTAINER_HOST: "unix:///run/docker.sock" },
+    { DOCKER_HOST: "unix:///run/user/1000/docker.sock.bak" },
+    { OTHER_HOST: "unix:///run/user/1000/docker.sock" },
+  ]) assert.deepEqual(checkRule("MS028", JSON.stringify({ command: "node", env }), "mcp-config"), []);
+  assert.deepEqual(checkRule("MS028", "echo podman run -v /run/podman/podman.sock:/socket myimage:1.2.3"), []);
+  assert.deepEqual(checkRule("MS028", "docker run myimage:1.2.3 DOCKER_HOST=/run/user/1000/docker.sock"), []);
+  assert.equal(checkRule("MS018", "docker run -v /var/run/docker.sock:/socket myimage:1.2.3").length, 1);
+});
+
+test("all 18 rules registered with unique MS ids and remediation", () => {
+  assert.equal(rules.length, 18);
+  assert.equal(new Set(rules.map((r) => r.id)).size, 18);
   for (const rule of rules) {
     assert.match(rule.id, /^MS0\d\d$/);
     assert.ok(rule.recommendation.length > 10);
@@ -316,7 +390,7 @@ test("safe fixture: zero findings, no warnings", async () => {
 test("malicious fixture: catches expected rules, secrets redacted, remediation set", async () => {
   const result = await scan(malicious);
   const ids = new Set(result.findings.map((f) => f.ruleId));
-  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS018", "MS021"]) {
+  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS018", "MS021", "MS028"]) {
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].join(",")}`);
   }
   const serialised = JSON.stringify(result);

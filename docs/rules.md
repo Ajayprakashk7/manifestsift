@@ -246,3 +246,25 @@ does not strip characters or classify the meaning of the underlying instruction.
 Sources: [Unicode Source Code Handling (UTS #55)](https://www.unicode.org/reports/tr55/),
 [Unicode Security Mechanisms (UTS #39)](https://www.unicode.org/reports/tr39/),
 and [Unicode Emoji (UTS #51)](https://www.unicode.org/reports/tr51/).
+
+## MS028 — Rootless or Podman container-engine socket access (critical)
+
+Bad: a Docker or Podman launch mounting a Podman API socket or a rootless
+container-engine socket, or a literal `DOCKER_HOST` / `CONTAINER_HOST` value
+pointing at one (including `unix://` URLs). Recognized sources include
+`/run/podman/podman.sock`, `/var/run/podman/podman.sock`,
+`/run/user/<uid>/podman/podman.sock`, `/run/user/<uid>/docker.sock` and the
+corresponding `$XDG_RUNTIME_DIR` / `${XDG_RUNTIME_DIR}` paths.
+A read-only socket mount does not restrict calls to the engine API. Rootless
+engines run with the invoking user's privileges, not as root.
+
+Good: remove the engine socket and use a narrow, purpose-built service
+with only the permissions the agent requires.
+
+Not flagged: unrelated application sockets, mount destinations alone,
+or rootful Docker socket/pipe mounts already covered by MS018. The rule
+examines literal mount sources before the run/create image boundary and
+literal host assignments; it does not evaluate variables or shell scripts.
+
+Sources: [Podman system service](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html),
+[Docker rootless tips](https://docs.docker.com/engine/security/rootless/tips/).
