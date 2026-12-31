@@ -4,6 +4,7 @@
       "url": "https://mcp.example.com/sse"
     },
     "filesystem": {
+      "autoApprove": ["read_file"],
       "args": [
         "-y",
         "@modelcontextprotocol/server-filesystem@2025.8.21",
