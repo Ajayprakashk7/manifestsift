@@ -27,6 +27,7 @@ issues; new rule proposals start at MS028 — see CONTRIBUTING.md.
 | MS014 | medium | MCP server launched from unpinned git URL |
 | MS015 | high | TLS certificate verification disabled |
 | MS021 | high | Hidden Unicode controls in skill/config |
+| MS025 | high | Modification of shell startup files |
 
 ## MS001 — Hardcoded secret or token (critical)
 
@@ -246,6 +247,27 @@ does not strip characters or classify the meaning of the underlying instruction.
 Sources: [Unicode Source Code Handling (UTS #55)](https://www.unicode.org/reports/tr55/),
 [Unicode Security Mechanisms (UTS #39)](https://www.unicode.org/reports/tr39/),
 and [Unicode Emoji (UTS #51)](https://www.unicode.org/reports/tr51/).
+
+## MS025 — Modification of shell startup files (high)
+
+Flags literal write destinations in shell startup files, including commonly used
+Bash, Zsh and PowerShell profiles. A startup script may execute whenever another
+shell session begins, so automated changes warrant human review even if the
+added content looks harmless.
+
+Bad: an instruction that writes example text directly to `~/.bashrc`.
+
+Good: inspect the existing configuration with `cat ~/.bashrc`, then show
+proposed changes for a user to review and apply manually.
+
+Not flagged: reading profile files, harmless quoted examples or similarly named
+backup files. The rule is a literal heuristic for output redirection, writing
+commands such as `tee`, and common file-editing commands; it does not execute
+scripts, expand variables, follow aliases or detect arbitrary code that can
+modify files. PowerShell profile destinations and shell scripts in MCP command
+arguments are also inspected.
+
+Source: [MITRE ATT&CK T1546.004: Unix Shell Configuration Modification](https://attack.mitre.org/techniques/T1546/004/).
 
 ## MS028 — Rootless or Podman container-engine socket access (critical)
 

@@ -369,9 +369,40 @@ test("MS028 does not flag destinations, application sockets, or MS018 paths", ()
   assert.equal(checkRule("MS018", "docker run -v /var/run/docker.sock:/socket myimage:1.2.3").length, 1);
 });
 
-test("all 18 rules registered with unique MS ids and remediation", () => {
-  assert.equal(rules.length, 18);
-  assert.equal(new Set(rules.map((r) => r.id)).size, 18);
+test("MS025 flags literal startup file write destinations", () => {
+  for (const command of [
+    "printf 'review-only' >> ~/.bashrc",
+    'echo demo > "$HOME/.zshrc"',
+    "echo demo | tee -a ~/.profile",
+    "cp settings ~/.bash_profile",
+    "sed -i 's/example/demo/' ~/.zshenv",
+    "Add-Content -Path $PROFILE -Value 'demo'",
+    "'demo' | Out-File -Append $PROFILE.CurrentUserAllHosts",
+  ]) assert.equal(checkRule("MS025", command).length, 1, command);
+  const invocation = JSON.stringify({ command: "bash", args: ["-c", "printf demo >> ~/.profile"] }, null, 2);
+  assert.equal(checkRule("MS025", invocation, "mcp-config").length, 1);
+  const direct = JSON.stringify({ servers: { safe: { command: "cat", args: ["~/.profile"] }, write: { command: "tee", args: ["-a", "~/.zshrc"] } } }, null, 2);
+  const findings = checkRule("MS025", direct, "mcp-config");
+  assert.equal(findings.length, 1);
+  assert.match(findings[0].evidence, /\.zshrc$/);
+  assert.match(direct.split("\n")[findings[0].line - 1], /\.zshrc/);
+});
+
+test("MS025 leaves read-only use, quoted text, and non-startup destinations quiet", () => {
+  for (const command of [
+    "cat ~/.bashrc", "grep PATH ~/.zshrc", "Get-Content $PROFILE",
+    "cp ~/.profile settings.backup", "echo demo > ~/.bashrc.backup",
+    "echo 'demo >> ~/.profile'", "printf '%s' 'tee -a ~/.profile'",
+    "sed 's/example/demo/' ~/.zshrc", "Manually add the snippet to ~/.profile.",
+    "echo demo # >> ~/.profile", "echo '#' > regular.txt",
+  ]) assert.deepEqual(checkRule("MS025", command), [], command);
+  const invocation = JSON.stringify({ command: "node", args: ["printf demo >> ~/.profile"] });
+  assert.deepEqual(checkRule("MS025", invocation, "mcp-config"), []);
+});
+
+test("all 19 rules registered with unique MS ids and remediation", () => {
+  assert.equal(rules.length, 19);
+  assert.equal(new Set(rules.map((r) => r.id)).size, 19);
   for (const rule of rules) {
     assert.match(rule.id, /^MS0\d\d$/);
     assert.ok(rule.recommendation.length > 10);
@@ -390,7 +421,7 @@ test("safe fixture: zero findings, no warnings", async () => {
 test("malicious fixture: catches expected rules, secrets redacted, remediation set", async () => {
   const result = await scan(malicious);
   const ids = new Set(result.findings.map((f) => f.ruleId));
-  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS018", "MS021", "MS028"]) {
+  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS018", "MS021", "MS025", "MS028"]) {
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].join(",")}`);
   }
   const serialised = JSON.stringify(result);
@@ -534,7 +565,7 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
   assert.equal(sarif.version, "2.1.0");
   const run0 = sarif.runs[0];
   assert.equal(run0.tool.driver.name, "ManifestSift");
-  assert.equal(run0.tool.driver.rules.length, 18);
+  assert.equal(run0.tool.driver.rules.length, 19);
   assert.ok(run0.results.length >= 10);
   for (const r of run0.results) {
     assert.match(r.ruleId, /^MS0\d\d$/);
@@ -549,5 +580,5 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
 test("SARIF on safe fixture has zero results but full rule metadata", async () => {
   const sarif = JSON.parse(formatSarif(await scan(safe)));
   assert.deepEqual(sarif.runs[0].results, []);
-  assert.equal(sarif.runs[0].tool.driver.rules.length, 18);
+  assert.equal(sarif.runs[0].tool.driver.rules.length, 19);
 });
