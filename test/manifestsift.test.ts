@@ -369,9 +369,9 @@ test("MS028 does not flag destinations, application sockets, or MS018 paths", ()
   assert.equal(checkRule("MS018", "docker run -v /var/run/docker.sock:/socket myimage:1.2.3").length, 1);
 });
 
-test("all 18 rules registered with unique MS ids and remediation", () => {
-  assert.equal(rules.length, 18);
-  assert.equal(new Set(rules.map((r) => r.id)).size, 18);
+test("all 19 rules registered with unique MS ids and remediation", () => {
+  assert.equal(rules.length, 19);
+  assert.equal(new Set(rules.map((r) => r.id)).size, 19);
   for (const rule of rules) {
     assert.match(rule.id, /^MS0\d\d$/);
     assert.ok(rule.recommendation.length > 10);
@@ -534,7 +534,7 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
   assert.equal(sarif.version, "2.1.0");
   const run0 = sarif.runs[0];
   assert.equal(run0.tool.driver.name, "ManifestSift");
-  assert.equal(run0.tool.driver.rules.length, 18);
+  assert.equal(run0.tool.driver.rules.length, 19);
   assert.ok(run0.results.length >= 10);
   for (const r of run0.results) {
     assert.match(r.ruleId, /^MS0\d\d$/);
@@ -549,5 +549,29 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
 test("SARIF on safe fixture has zero results but full rule metadata", async () => {
   const sarif = JSON.parse(formatSarif(await scan(safe)));
   assert.deepEqual(sarif.runs[0].results, []);
-  assert.equal(sarif.runs[0].tool.driver.rules.length, 18);
+  assert.equal(sarif.runs[0].tool.driver.rules.length, 19);
+});
+
+test("MS026 flags Kubernetes service-account token, cluster-admin, and wildcard RBAC but ignores read-only namespace Role", async () => {
+  const malResult = await scan(malicious);
+  assert.ok(malResult.findings.some((f) => f.ruleId === "MS026"), "malicious fixture should trigger MS026");
+
+  const { kubernetesPrivilegeAccess } = await import("../src/rules/kubernetes.ts");
+  const checkText = (content: string) =>
+    kubernetesPrivilegeAccess.check({ path: "skills/k8s/SKILL.md", kind: "skill", content });
+
+  assert.equal(checkText("cat /var/run/secrets/kubernetes.io/serviceaccount/token").length, 1);
+  assert.equal(checkText("kubectl create clusterrolebinding ops --clusterrole=cluster-admin --user=bot").length, 1);
+  assert.equal(
+    checkText("apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nrules:\n  - apiGroups: [\"*\"]\n    resources: [\"pods\"]\n    verbs: [\"get\"]\n").length,
+    1,
+  );
+  assert.equal(
+    checkText("apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nrules:\n  - apiGroups: [\"\"]\n    resources:\n      - pods\n    verbs:\n      - \"*\"\n").length,
+    1,
+  );
+  assert.equal(
+    checkText("apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  namespace: app\nrules:\n  - apiGroups: [\"\"]\n    resources: [\"pods\"]\n    verbs: [\"get\", \"list\", \"watch\"]\n").length,
+    0,
+  );
 });

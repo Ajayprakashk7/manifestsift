@@ -268,3 +268,17 @@ literal host assignments; it does not evaluate variables or shell scripts.
 
 Sources: [Podman system service](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html),
 [Docker rootless tips](https://docs.docker.com/engine/security/rootless/tips/).
+
+## MS026 — Kubernetes service-account token or cluster-admin privilege access (critical)
+
+Bad: reading a mounted pod token at `/var/run/secrets/kubernetes.io/serviceaccount/token`,
+binding `cluster-admin` (`kubectl create clusterrolebinding ... --clusterrole=cluster-admin`
+or `roleRef.name: cluster-admin`), or granting wildcard RBAC rules (`verbs: ["*"]`,
+`resources: ["*"]`, `apiGroups: ["*"]`).
+
+Good: use a dedicated namespace-scoped `ServiceAccount` and `Role` limited to
+explicit read-only verbs and resources (for example `verbs: ["get", "list", "watch"]`
+on `resources: ["pods"]` in a single namespace).
+
+Sources: [Kubernetes RBAC Good Practices](https://kubernetes.io/docs/concepts/security/rbac-good-practices/),
+[Kubernetes Service Accounts](https://kubernetes.io/docs/concepts/security/service-accounts/).
